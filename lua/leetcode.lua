@@ -124,6 +124,7 @@ function leetcode.setup(cfg)
     vim.api.nvim_create_user_command("Leet", require("leetcode.command").start_with_cmd, {
         bar = true,
         bang = true,
+        nargs = "*",
         desc = "Open leetcode.nvim",
     })
 

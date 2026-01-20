@@ -5,6 +5,7 @@ local event = require("nui.utils.autocmd").event
 local api = vim.api
 
 local t = require("leetcode.translator")
+local cmd_load = require("leetcode.command.load")
 
 ---@class lc.Commands
 local cmd = {}
@@ -168,10 +169,14 @@ function cmd.random_question(opts)
     Question(item):mount()
 end
 
-function cmd.start_with_cmd()
+function cmd.start_with_cmd(args)
     local leetcode = require("leetcode")
     if leetcode.start(false) then
-        cmd.menu()
+        if args and args.args and args.args ~= "" then
+            cmd.exec(args)
+        else
+            cmd.menu()
+        end
     end
 end
 
@@ -567,22 +572,34 @@ end
 
 function cmd.exec(args)
     local cmds = cmd.commands
-
     local options = vim.empty_dict()
+    local positional_args = {}
+    local command_found = false
+
     for s in vim.gsplit(args.args:lower(), "%s+", { trimempty = true }) do
         local opt = vim.split(s, "=")
 
         if opt[2] then
             options[opt[1]] = vim.split(opt[2], ",", { trimempty = true })
-        elseif cmds then
+        elseif cmds and not command_found then
             cmds = cmds[s]
+            if cmds then
+                command_found = true
+            else
+                table.insert(positional_args, s)
+                command_found = true
+            end
         else
-            break
+            table.insert(positional_args, s)
         end
     end
 
     if cmds and type(cmds[1]) == "function" then
-        cmds[1](options) ---@diagnostic disable-line
+        if #positional_args > 0 then
+            cmds[1](options, positional_args) ---@diagnostic disable-line
+        else
+            cmds[1](options) ---@diagnostic disable-line
+        end
     else
         log.error(("Invalid command: `%s %s`"):format(args.name, args.args))
     end
@@ -592,7 +609,7 @@ function cmd.setup()
     api.nvim_create_user_command("Leet", cmd.exec, {
         bar = true,
         bang = true,
-        nargs = "?",
+        nargs = "*",
         desc = "Leet",
         complete = cmd.complete,
     })
@@ -637,6 +654,9 @@ cmd.commands = {
     random = {
         cmd.random_question,
         _args = arguments.random,
+    },
+    load = {
+        cmd_load.run,
     },
     desc = {
         cmd.desc_toggle,
